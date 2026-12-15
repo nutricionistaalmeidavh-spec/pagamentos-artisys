@@ -722,7 +722,7 @@ export const CATALOG_DRAFTS=Object.freeze([
     "productId": "artisys-sistema-financeiro",
     "name": "ArtiSys Sistema Financeiro",
     "description": "Contas a pagar e receber; gestão de contas bancárias; fluxo de caixa; DRE por competência e realizado; dashboard financeiro; importação de extratos CSV, OFX e PDF digital; conciliação bancária determinística; identificação de duplicidades e sugestões de classificação; transferências entre contas; lançamentos recorrentes; centros de custo, tags e rateios; orçamentos e metas; previsto versus realizado; cenários financeiros; projeções e simulações what-if; alertas de vencimento e saldo; a",
-    "priceCents": 16990,
+    "priceCents": 14928,
     "saleType": "one_time",
     "deliveryMode": "manual",
     "artifactName": null,
