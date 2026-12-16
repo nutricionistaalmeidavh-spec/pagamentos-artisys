@@ -83,7 +83,7 @@ async function catalog(){
    ...(health.manualPixConfigured?['<option value="manual_pix">Pix manual (conferência administrativa)</option>']:[])
   ];
   el('content').innerHTML='<h2>'+esc(offer.name)+'</h2><p class="muted">'+esc(offer.description)+'</p><p class="price">'+money(offer.priceCents)+'</p>'+
-   '<p>'+esc(offer.saleType==='one_time'?'Pagamento único':'Assinatura '+offer.saleType)+'</p>'+
+   '<p>'+esc(offer.id==='obra-na-mao'?'Licença anual: vale por 1 ano, sem mensalidade.':offer.saleType==='one_time'?'Pagamento único':'Assinatura '+offer.saleType)+'</p>'+
    (!available?'<p class="muted">Checkout temporariamente indisponível.</p>':
     '<form id="buy-form" class="stack"><label>Nome<input name="name" required maxlength="120"></label>'+
     '<label>E-mail<input name="email" type="email" required '+(hub?'readonly value="'+esc(buyerEmail)+'"':'')+'></label>'+variantField+

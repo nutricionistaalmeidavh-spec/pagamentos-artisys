@@ -722,7 +722,7 @@ export const CATALOG_DRAFTS=Object.freeze([
     "productId": "artisys-sistema-financeiro",
     "name": "ArtiSys Sistema Financeiro",
     "description": "Contas a pagar e receber; gestão de contas bancárias; fluxo de caixa; DRE por competência e realizado; dashboard financeiro; importação de extratos CSV, OFX e PDF digital; conciliação bancária determinística; identificação de duplicidades e sugestões de classificação; transferências entre contas; lançamentos recorrentes; centros de custo, tags e rateios; orçamentos e metas; previsto versus realizado; cenários financeiros; projeções e simulações what-if; alertas de vencimento e saldo; a",
-    "priceCents": 16990,
+    "priceCents": 14928,
     "saleType": "one_time",
     "deliveryMode": "manual",
     "artifactName": null,
@@ -731,7 +731,7 @@ export const CATALOG_DRAFTS=Object.freeze([
   {
     "id": "obra-na-mao",
     "productId": "obra-na-mao",
-    "name": "Obra na Mão — Gestão de Obras (Licença Vitalícia)",
+    "name": "Obra na Mão — Gestão de Obras (Licença Anual)",
     "description": "Cadastro de empresas, clientes e obras; gestão por obra, frente de serviço e etapa; orçamentos; cronograma físico-financeiro e Curva S; medições e acompanhamento de execução; Diário de Obra (RDO); apontamento de equipes, equipamentos e ocorrências; tarefas e pendências; compras, cotações, materiais e estoque; contratos e aditivos; gestão financeira, pagamentos e DRE; RH, funcionários, ponto, folha salarial e benefícios; geração de documentos admissionais; central de documentos; importa",
     "priceCents": 29990,
     "saleType": "one_time",

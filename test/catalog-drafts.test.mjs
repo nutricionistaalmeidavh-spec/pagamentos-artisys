@@ -14,7 +14,7 @@ test('preços finais correspondem ao intervalo 19,90 a 99,99 dos kits',()=>{
  const p=CATALOG_DRAFTS.slice(0,63).map(x=>x.priceCents);
  assert.equal(Math.min(...p),1990);
  assert.equal(Math.max(...p),9999);
- assert.deepEqual(CATALOG_DRAFTS.slice(63).map(x=>x.priceCents),[3990,8990,16990,29990]);
+ assert.deepEqual(CATALOG_DRAFTS.slice(63).map(x=>x.priceCents),[3990,8990,14928,29990]);
 });
 test('ID técnico do kit e preços dos sistemas permanecem estáveis',()=>{
  assert.equal(CATALOG_DRAFTS[0].id,'artisys-qa');
