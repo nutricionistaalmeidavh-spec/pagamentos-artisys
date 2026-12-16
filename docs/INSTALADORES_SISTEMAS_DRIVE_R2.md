@@ -4,7 +4,7 @@ Esta documentação substitui a relação antiga de arquivos do Drive. A fonte o
 
 | Oferta | Plataforma | Versão | Fonte |
 |---|---|---:|---|
-| Obra na Mão | Windows | 2.1.0 | GitHub Actions `OBRANAMAOCOMERCIAL` |
+| Obra na Mão | Windows | 2.1.30 | [GitHub Release](https://github.com/nutricionistaalmeidavh-spec/OBRANAMAOCOMERCIAL/releases/tag/desktop-commercial-v2.1.30) |
 | PDV ArtiSys | Windows 10/11 | 2.0.7 | [GitHub Release](https://github.com/nutricionistaalmeidavh-spec/PDV-ARTISYS/releases/tag/v2.0.7) |
 | PDV ArtiSys | macOS Intel | 2.0.1 | [GitHub Actions](https://github.com/nutricionistaalmeidavh-spec/PDV-ARTISYS/actions/runs/37938230759) |
 | PDV ArtiSys | macOS Apple Silicon | 2.0.1 | [GitHub Actions](https://github.com/nutricionistaalmeidavh-spec/PDV-ARTISYS/actions/runs/37938230759) |
