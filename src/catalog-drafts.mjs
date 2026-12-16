@@ -731,7 +731,7 @@ export const CATALOG_DRAFTS=Object.freeze([
   {
     "id": "obra-na-mao",
     "productId": "obra-na-mao",
-    "name": "Obra na Mão — Gestão de Obras (Licença Vitalícia)",
+    "name": "Obra na Mão — Gestão de Obras (Licença Anual)",
     "description": "Cadastro de empresas, clientes e obras; gestão por obra, frente de serviço e etapa; orçamentos; cronograma físico-financeiro e Curva S; medições e acompanhamento de execução; Diário de Obra (RDO); apontamento de equipes, equipamentos e ocorrências; tarefas e pendências; compras, cotações, materiais e estoque; contratos e aditivos; gestão financeira, pagamentos e DRE; RH, funcionários, ponto, folha salarial e benefícios; geração de documentos admissionais; central de documentos; importa",
     "priceCents": 29990,
     "saleType": "one_time",
