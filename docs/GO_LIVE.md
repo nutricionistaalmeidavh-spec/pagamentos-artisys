@@ -56,3 +56,10 @@
 - A criação de cobranças é irreversivelmente financeira: não executar testes de produção com dinheiro sem autorização explícita do titular da operação.
 
 Referências: https://docs.asaas.com/reference/retrieve-walletid e https://docs.asaas.com/reference/list-webhooks.
+
+## Confirmação sem webhook
+
+- A rotina agendada (a cada 5 minutos) consulta no Asaas os pedidos pendentes e confirma os pagos. A página do pedido faz a mesma consulta ao ser aberta, com intervalo mínimo de 20 segundos.
+- Vale para compras avulsas. Renovação de assinatura e estorno **ainda dependem do webhook**.
+- Pedido sem pagamento é encerrado três dias depois, somente com resposta válida do Asaas.
+- A chave `ASAAS_API_KEY` precisa estar ativa: sem ela não há checkout nem confirmação.

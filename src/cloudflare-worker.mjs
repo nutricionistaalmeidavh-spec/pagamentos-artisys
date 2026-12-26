@@ -274,10 +274,30 @@ async function queueWorker(env){
   }
  }
 }
+// Confirmação sem webhook: o próprio serviço pergunta ao Asaas se o checkout foi pago.
+// updated_at marca a última consulta; por isso o pedido consultado vai para o fim da fila.
+const RECONCILE_BATCH=12;
+const RECONCILE_LEASE_MS=20000;
+// Checkout vale 60 minutos; a folga cobre cartão em análise antes de encerrar o pedido.
+const RECONCILE_GIVE_UP_MS=3*24*60*60*1000;
+const reconcilable="payment_provider='asaas' AND checkout_id IS NOT NULL AND status='pending'";
+async function reconcileOrder(env,row,origin){
+ const d=env.PAGAMENTO_ARTISYS_DB,clock=Date.now();
+ // Reserva atômica: página do pedido e rotina agendada não consultam o Asaas ao mesmo tempo.
+ const lease=await exec(d,"UPDATE orders SET updated_at=? WHERE id=? AND "+reconcilable+" AND updated_at<=?",new Date(clock).toISOString(),row.id,new Date(clock-RECONCILE_LEASE_MS).toISOString());
+ if(!lease.meta?.changes)return false;
+ const proof=await verifyCheckoutPayment(env,fetch,row);
+ if(proof){await markPaid(env,row,origin,proof);return true;}
+ if(clock-Date.parse(row.created_at)>RECONCILE_GIVE_UP_MS){
+  const closed=await exec(d,"UPDATE orders SET status='expired',checkout_state='expired',updated_at=? WHERE id=? AND "+reconcilable,now(),row.id);
+  if(closed.meta?.changes)await audit(d,'checkout_closed_unpaid',row.id,{origin});
+ }
+ return false;
+}
 async function reconcilePending(env){
- const pending=await rows(env.PAGAMENTO_ARTISYS_DB,"SELECT * FROM orders WHERE payment_provider='asaas' AND checkout_id IS NOT NULL AND status='pending' ORDER BY updated_at LIMIT 12");
+ const pending=await rows(env.PAGAMENTO_ARTISYS_DB,"SELECT * FROM orders WHERE "+reconcilable+" ORDER BY updated_at LIMIT "+RECONCILE_BATCH);
  for(const row of pending){
-  try{const proof=await verifyCheckoutPayment(env,fetch,row);if(proof)await markPaid(env,row,'scheduled_reconciliation',proof);}
+  try{await reconcileOrder(env,row,'scheduled_reconciliation');}
   catch(e){console.error('payment reconciliation failed',{orderId:row.id,error:String(e.message).slice(0,100)});}
  }
 }
@@ -351,7 +371,13 @@ async function process(request,env,ctx){
    if(!/^[a-f0-9]{64}$/.test(formCode))throw fail('invalid_download_request',403);
   }
   const row=await authorizedOrder(request,env,ord[1],formCode||headerToken(request));
-  if(method==='GET'&&!ord[2])return send({order:publicOrder(row)});
+  if(method==='GET'&&!ord[2]){
+   if(row.payment_provider!=='asaas'||row.status!=='pending'||!row.checkout_id)return send({order:publicOrder(row)});
+   // Falha do Asaas não pode derrubar a consulta: a rotina agendada tenta de novo.
+   try{if(await reconcileOrder(env,row,'order_page'))await queueWorker(env);}
+   catch(e){console.error('payment reconciliation failed',{orderId:row.id,error:String(e.message).slice(0,100)});}
+   return send({order:publicOrder(await one(d,'SELECT * FROM orders WHERE id=?',row.id))});
+  }
   if((method==='GET'||method==='POST')&&ord[2]==='download'){
    const release=artifactForPaidOrder(row);
    if(row.status!=='paid'||row.fulfillment_status!=='delivered'||row.delivery_mode!=='download'||!release)throw fail('download_not_ready',409);
