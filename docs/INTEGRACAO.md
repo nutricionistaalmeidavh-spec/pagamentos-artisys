@@ -99,3 +99,7 @@ A mesma sessão administrativa da central em \`/admin\` abre **Mais → PDV TOTA
 Configurar no Worker \`pagamentos-artisys-central\`: variável \`PDV_TOTAL_PLATFORM_URL=https://pdv-artisys-total.nutricionistaalmeidavh.workers.dev\` e Secret \`ARTISYS_PLATFORM_BRIDGE_SECRET\` (aleatório de 32+ caracteres). No Worker \`pdv-artisys-total\`, colocar Secret \`ARTISYS_PLATFORM_BRIDGE_SECRET\` com o **mesmo valor**. Ative \`ARTISYS_PLATFORM_BRIDGE_ENABLED=true\` no PDV e verifique o painel. Depois do teste, habilite \`ARTISYS_PLATFORM_CENTRAL_ENABLED=true\` no PDV para desativar o superadmin antigo.
 
 Não modificar \`ADMIN_TOKEN\`, \`ASAAS_API_KEY\`, \`ASAAS_WEBHOOK_TOKEN\`, \`PRODUCT_CONNECTORS_JSON\` ou ofertas R$ 89/R$ 899. O segredo compartilhado é **específico da administração**; não reutilize o HMAC financeiro.
+
+## Blindora: assinatura por porta interna
+
+O Worker `fluxopen-security` (Blindora) usa a mesma conta Asaas por um *service binding* para o entrypoint `blindora` deste Worker (`src/blindora-gateway.mjs`). Não há rota pública, segredo compartilhado nem chave copiada. A porta só aceita criar cliente, criar/cancelar assinatura mensal e listar cobranças com referência `blindora:`. O Blindora confirma o pagamento consultando a API; não depende de webhook. Com `PAYMENTS_ENABLED` diferente de `true`, a porta responde 503.

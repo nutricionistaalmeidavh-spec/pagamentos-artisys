@@ -4,7 +4,7 @@ const CHECKOUT_HOSTS = new Set(['asaas.com', 'sandbox.asaas.com']);
 // Apenas respostas de validação explícitas (HTTP 400) são rejeições conclusivas.
 // Timeouts, 5xx e erros de rede continuam inconclusivos por segurança financeira.
 export class AsaasValidationRejection extends Error {
-  constructor(code,status=400){super(code);this.name='AsaasValidationRejection';this.httpStatus=status;}
+  constructor(code,status=400,reason=''){super(code);this.name='AsaasValidationRejection';this.httpStatus=status;this.reason=reason;}
 }
 function classifiedValidationError(status,body){
   if(status!==400||!Array.isArray(body?.errors)||!body.errors.length)return null;
@@ -12,7 +12,9 @@ function classifiedValidationError(status,body){
     err?.code==='invalid_object' &&
     /chave\s*pix/i.test(String(err?.description||'')) &&
     /(criar|cadastr|necess[aá]ri)/i.test(String(err?.description||'')));
-  return new AsaasValidationRejection(pixKeyMissing?'asaas_pix_key_required':'asaas_checkout_rejected',status);
+  // Motivo informado pelo Asaas, só para a auditoria interna; o comprador vê a mensagem genérica.
+  const reason=body.errors.map(err=>String(err?.description||err?.code||'')).filter(Boolean).join(' | ').slice(0,250);
+  return new AsaasValidationRejection(pixKeyMissing?'asaas_pix_key_required':'asaas_checkout_rejected',status,reason);
 }
 
 export function gatewayConfig(env) {
@@ -54,6 +56,19 @@ export function checkoutUrlForId(env,id) {
   if(!validCheckoutUrl(link))throw new Error('asaas_checkout_url_invalid');
   return link;
 }
+// Limites do item no POST /v3/checkouts: acima deles o Asaas recusa o checkout inteiro (HTTP 400).
+export const ITEM_NAME_MAX=30,ITEM_DESCRIPTION_MAX=150;
+function clip(text,max){
+  const value=String(text||'').replace(/\s+/g,' ').trim();
+  if(value.length<=max)return value;
+  const cut=value.slice(0,max-1),space=cut.lastIndexOf(' ');
+  return (space>max/2?cut.slice(0,space):cut).replace(/[\s,;:.(—–-]+$/,'')+'…';
+}
+export function checkoutItemText(offer){
+  const full=String(offer.name||'').trim(),short=full.split(/\s+[—–]\s+/)[0];
+  return {name:full.length>ITEM_NAME_MAX&&short.length>=3&&short.length<=ITEM_NAME_MAX?short:clip(full,ITEM_NAME_MAX),
+    description:clip(offer.description||full,ITEM_DESCRIPTION_MAX)};
+}
 export async function createCheckout(env, fetchImpl, order, offer, paymentMethod='default') {
   const base = gatewayConfig(env);
   const recurring = order.sale_type !== 'one_time';
@@ -69,7 +84,7 @@ export async function createCheckout(env, fetchImpl, order, offer, paymentMethod
       cancelUrl: returnUrl,
       expiredUrl: returnUrl
     },
-    items: [{ name: offer.name, description: offer.description || offer.name, quantity: 1, value: order.amount_cents / 100 }]
+    items: [{ ...checkoutItemText(offer), quantity: 1, value: order.amount_cents / 100 }]
   };
   if (recurring) {
     const due = new Date(Date.now()).toISOString().slice(0,10) + ' 12:00:00';

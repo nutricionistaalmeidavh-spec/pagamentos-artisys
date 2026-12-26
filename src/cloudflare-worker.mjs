@@ -1,4 +1,5 @@
 import {pdvBillingStatus,pdvBillingStatusPath} from './pdv-billing-status.mjs';
+import {handleBlindora} from './blindora-gateway.mjs';
 import {createCheckout,checkoutUrlForId,verifyCheckoutPayment,verifyPaymentEvent,AsaasValidationRejection} from './asaas.mjs';
 import {forwardPdvPlatformAdmin} from './pdv-platform-admin.mjs';
 import {isHubProduct,needsBuyerBinding,bindingForOffer,checkoutBinding} from './hub-buyer-binding.mjs';
@@ -395,7 +396,7 @@ async function process(request,env,ctx){
      // Permite reutilizar este pedido, sem criar outra cobrança.
      const rollback=await exec(d,"UPDATE orders SET payment_provider=NULL,checkout_state='not_started',updated_at=? WHERE id=? AND checkout_state='creating' AND checkout_id IS NULL AND status='pending'",now(),row.id);
      if(rollback.meta?.changes){
-      await audit(d,'checkout_rejected',row.id,{code:e.message,httpStatus:e.httpStatus,action:'retry_allowed'});
+      await audit(d,'checkout_rejected',row.id,{code:e.message,httpStatus:e.httpStatus,reason:e.reason||null,action:'retry_allowed'});
       throw fail(e.message,409);
      }
     }
@@ -576,6 +577,13 @@ async function process(request,env,ctx){
  }
  return send({error:'not_found'},404);
 }
+// Entrypoint interno, acessível somente por service binding (entrypoint "blindora").
+export const blindora={
+ async fetch(request,env){
+  try{return await handleBlindora(request,env);}
+  catch(e){console.error('blindora_gateway_error',String(e.message).slice(0,130));return json({errors:[{description:'Central de pagamentos indisponível'}]},502);}
+ }
+};
 export default {
  async fetch(request,env,ctx){
   try{return await process(request,env,ctx);}
