@@ -132,6 +132,23 @@ async function catalog(){
   });
  }catch(e){notify(e);}
 }
+// Acompanha o pedido até o pagamento e a entrega, sem o cliente precisar atualizar a página.
+const WATCH_MS=20000,WATCH_LIMIT=45;
+let watchTimer=null;
+const orderStage=o=>[o.status,o.checkoutState,o.fulfillmentStatus].join('|');
+const waiting=o=>(o.status==='pending'&&!!o.checkoutUrl)||(o.status==='paid'&&o.fulfillmentStatus==='pending');
+function watchOrder(orderId,code,order,left=WATCH_LIMIT){
+ clearTimeout(watchTimer);
+ if(!waiting(order)||left<1)return;
+ watchTimer=setTimeout(async()=>{
+  if(document.hidden){watchOrder(orderId,code,order,left);return;}
+  try{
+   const next=(await api('/v1/orders/'+orderId,'GET',null,code)).order;
+   if(orderStage(next)!==orderStage(order)){showOrder(orderId,code);return;}
+  }catch{/* sem rede: tenta de novo na próxima volta */}
+  watchOrder(orderId,code,order,left-1);
+ },WATCH_MS);
+}
 async function showOrder(orderId,code,pixKey=''){
  if(!code){recoveryForm(orderId);return;}
  try{
@@ -141,7 +158,7 @@ async function showOrder(orderId,code,pixKey=''){
   el('content').innerHTML='<p class="kicker">PEDIDO '+esc(orderId.slice(0,8))+'</p><h2>'+esc(labels[o.status]||o.status)+'</h2>'+
     '<p><b>'+esc(o.productId)+'</b> · '+money(o.amountCents)+'</p>'+
     (o.platform?'<p>Plataforma: '+esc(o.platform)+(o.version?' · versão '+esc(o.version):'')+'</p>':'')+
-    '<p class="muted">'+esc(o.status==='paid'?'Pagamento confirmado. Preparando entrega.':o.checkoutState==='verifying'?'Aguardando verificação segura da tentativa anterior.':o.checkoutState==='not_started'?'Aguardando escolha da forma de pagamento.':'Aguardando confirmação do pagamento.')+'</p>'+
+    '<p class="muted">'+esc(o.status==='paid'?'Pagamento confirmado. Preparando entrega.':o.checkoutState==='verifying'?'Aguardando verificação segura da tentativa anterior.':o.checkoutState==='not_started'?'Aguardando escolha da forma de pagamento.':'Aguardando confirmação do pagamento. Esta página se atualiza sozinha.')+'</p>'+
     (pixKey?'<div class="card"><b>Chave Pix manual</b><p>'+esc(pixKey)+'</p></div>':'')+
     accessPanel(orderId,code)+
     (o.checkoutUrl&&o.status==='pending'?'<p><a href="'+esc(o.checkoutUrl)+'" rel="noreferrer">Retomar checkout</a></p>':'')+
@@ -149,6 +166,7 @@ async function showOrder(orderId,code,pixKey=''){
     (ready?'<p>Arquivo: '+esc(o.downloadName)+'</p><button class="primary" id="download" type="button">Baixar arquivo</button>':'')+
     '<p><button class="secondary" id="refresh" type="button">Atualizar situação</button></p>';
   copyAccess(code);
+  watchOrder(orderId,code,o);
   el('refresh').addEventListener('click',()=>showOrder(orderId,code));
   if(el('retry-card'))el('retry-card').addEventListener('click',()=>retryCreditCard(orderId,code));
   if(ready)el('download').addEventListener('click',()=>{
