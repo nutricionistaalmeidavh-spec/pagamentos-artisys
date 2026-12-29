@@ -64,4 +64,4 @@ https://developers.cloudflare.com/workers/static-assets/binding/
 
 O domínio `pagar.artisys.dev` está em `routes` (custom domain): o Cloudflare cria o DNS e o certificado no deploy. O token do Workers Builds precisa de permissão de DNS e Workers Routes na zona artisys.dev.
 
-Depois de confirmar que `https://pagar.artisys.dev/comprar` abre, crie no Worker a variável `CHECKOUT_URL=https://pagar.artisys.dev`. Com ela, links antigos de `/comprar` no endereço workers.dev passam a redirecionar. Pedidos (`/pedido`), painel e webhook continuam no endereço antigo. Para voltar atrás, apague a variável.
+A variável `CHECKOUT_URL`, em `vars` no wrangler.jsonc, faz os links antigos de `/comprar` no endereço workers.dev redirecionarem para o domínio. Pedidos (`/pedido`), painel e webhook continuam também no endereço antigo. Para voltar atrás, retire a variável do arquivo. As demais variáveis do painel são mantidas por `keep_vars`.

@@ -7,6 +7,7 @@
   "workers_dev": true,
   "routes": [{ "pattern": "pagar.artisys.dev", "custom_domain": true }],
   "keep_vars": true,
+  "vars": { "CHECKOUT_URL": "https://pagar.artisys.dev" },
   "observability": {
     "enabled": true
   },
