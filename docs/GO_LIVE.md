@@ -72,6 +72,6 @@ Referências: https://docs.asaas.com/reference/retrieve-walletid e https://docs.
 - Depois do pagamento, o service binding `VENDAS_SITE` (Worker `artisys-mercadolivre`) libera a licença por e-mail e avisa o dono:
   - PDV ArtiSys e Obra na Mão: licença automática (sem vencimento e 1 ano).
   - Financeiro: o dono recebe um aviso para gerar e enviar o código, que depende da chave privada no computador dele.
-- PDV Nexus está fora de venda (`RETIRED_OFFERS`): não aparece no catálogo nem aceita pedido novo.
+- PDV Nexus e PDV Total estão fora de venda (`RETIRED_OFFERS`): não aparecem no catálogo nem aceitam pedido novo.
 - O Asaas continua no código só para conciliar pedidos antigos. Se o binding `MERCADO_PAGO` sair, o checkout volta a oferecer o Asaas.
 - Ordem de publicação: Blindora, Agente Mercado Livre e Central de Licenças antes desta central; sem os dois entrypoints publicados, o deploy daqui falha.

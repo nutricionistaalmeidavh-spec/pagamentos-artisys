@@ -28,7 +28,7 @@ const schema=[
   "CREATE TABLE IF NOT EXISTS release_approvals(artifact_name TEXT PRIMARY KEY,approved_at TEXT NOT NULL,review_note TEXT NOT NULL)"
 ];
 // Fora de venda por decisão do dono: não aparece no catálogo público nem aceita pedido novo, mesmo por link antigo.
-const RETIRED_OFFERS=new Set(['pdv-nexus']);
+const RETIRED_OFFERS=new Set(['pdv-nexus','pdv-total-saas-mensal','pdv-total-saas-anual']);
 const now=()=>new Date().toISOString(),uuid=()=>crypto.randomUUID();
 const json=(value,status=200,headers={})=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',...headers}});
 const fail=(code,status=400)=>Object.assign(new Error(code),{status});

@@ -111,10 +111,12 @@ test('a chave do Mercado Pago não existe nesta central',()=>{
  assert.deepEqual(cfg.services.map(x=>[x.binding,x.service,x.entrypoint]),[['MERCADO_PAGO','fluxopen-security','pagamentos'],['VENDAS_SITE','artisys-mercadolivre','vendasSite']]);
  for(const f of ['cloudflare-worker','mercadopago','site-licenses'])assert.doesNotMatch(readFileSync(new URL('../src/'+f+'.mjs',import.meta.url),'utf8'),/MP_ACCESS_TOKEN|api\.mercadopago/);
 });
-test('PDV Nexus segue fora de venda, mesmo com a oferta ativa no banco e por link antigo',async t=>{
+test('PDV Nexus e PDV Total seguem fora de venda, mesmo com a oferta ativa no banco e por link antigo',async t=>{
  const s=await scenario(t),stamp=new Date().toISOString();
- s.env.PAGAMENTO_ARTISYS_DB.raw.prepare("INSERT INTO offers(id,product_id,name,price_cents,active,created_at,updated_at) VALUES('pdv-nexus','pdv-nexus','PDV Nexus',3990,1,?,?) ON CONFLICT(id) DO UPDATE SET active=1").run(stamp,stamp);
- assert.ok(!(await s.call('/v1/catalog')).body.offers.some(x=>x.id==='pdv-nexus'));
- const r=await s.call('/v1/orders',{method:'POST',body:{offerId:'pdv-nexus',email:'a@example.com',idempotencyKey:'x'.repeat(20)}});
- assert.equal(r.status,404);assert.equal(r.body.error,'offer_not_available');
+ for(const id of ['pdv-nexus','pdv-total-saas-mensal','pdv-total-saas-anual']){
+  s.env.PAGAMENTO_ARTISYS_DB.raw.prepare("INSERT INTO offers(id,product_id,name,price_cents,active,created_at,updated_at) VALUES(?,?,'Fora de venda',3990,1,?,?) ON CONFLICT(id) DO UPDATE SET active=1").run(id,id,stamp,stamp);
+  assert.ok(!(await s.call('/v1/catalog')).body.offers.some(x=>x.id===id));
+  const r=await s.call('/v1/orders',{method:'POST',body:{offerId:id,email:'a@example.com',idempotencyKey:'x'.repeat(20)}});
+  assert.equal(r.status,404);assert.equal(r.body.error,'offer_not_available');
+ }
 });
