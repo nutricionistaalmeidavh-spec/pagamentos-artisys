@@ -95,8 +95,10 @@ test('fica desligado sem a data de início e em silêncio de madrugada',async t=
  assert.equal(reminderHour(Date.parse('2027-01-05T23:59:00Z')),true);assert.equal(reminderHour(Date.parse('2027-01-06T00:00:00Z')),false);
 });
 test('nome estranho não entra no e-mail e o HTML é escapado',()=>{
- const base={id:orderId(1),customer_email:'a@example.com',amount_cents:29990};
- for(const name of ['http://golpe.example','<b>x</b>','PROMO123',''])assert.match(reminderEmail({...base,customer_name:name},'Obra na Mão — Gestão de Obras','https://x.example').text,/^Olá\.\n/);
- const m=reminderEmail({...base,customer_name:'João Silva'},'Obra <i> — X','https://x.example/?a=1&b=2');
- assert.match(m.text,/^Olá, João\./);assert.doesNotMatch(m.html,/<i>/);assert.match(m.html,/a=1&amp;b=2/);
+ const base={id:orderId(1),customer_email:'a@example.com',amount_cents:29990,product_id:'obra-na-mao'};
+ for(const name of ['http://golpe.example','<b>x</b>','PROMO123',''])assert.match(reminderEmail({...base,customer_name:name},'https://x.example/').text,/^Olá\.\n/);
+ const m=reminderEmail({...base,customer_name:'João Silva'},'https://x.example/?a=1&b=2');
+ assert.match(m.text,/^Olá, João\./);assert.match(m.html,/https:\/\/x\.example\/assets\/checkout\/email-obra-na-mao\.jpg/);assert.ok(m.html.length<100000);
+ for(const id of ['obra-na-mao','pdv-artisys-restaurantes','artisys-sistema-financeiro'])for(const [,file] of reminderEmail({...base,product_id:id},'https://x.example/').html.matchAll(/checkout\/([a-z0-9-]+\.(?:jpg|png))/g))assert.ok(readFileSync(new URL('../public/checkout/'+file,import.meta.url)).length>500);
+ assert.match(m.html,/a=1&amp;b=2/);
 });

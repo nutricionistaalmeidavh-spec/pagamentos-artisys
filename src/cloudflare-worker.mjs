@@ -396,7 +396,7 @@ async function process(request,env,ctx){
   const count=await one(d,"SELECT COUNT(*) AS total FROM offers WHERE id IN ("+CATALOG_DRAFTS.map(()=>'?').join(',')+")",...CATALOG_DRAFTS.map(x=>x.id));
   return send({ok:true,service:'Pagamento ArtiSys',storage:'cloudflare-d1',mercadoPagoConfigured:mercadoPagoReady(env),gatewayConfigured:!!env.ASAAS_API_KEY,asaasPixEnabled:env.ASAAS_PIX_ENABLED!=='false',manualPixConfigured:!!env.MANUAL_PIX_KEY,paymentsEnabled:env.PAYMENTS_ENABLED==='true',catalogDraftsLoaded:Number(count?.total||0)===67,releaseSyncAuth:'github-oidc-v2',devkitSyncAuth:'github-oidc-devkits-v1'});
  }
- if(method==='GET'&&['/','/admin','/comprar','/pedido','/precificar','/precificador','/assets/style.css','/assets/admin.css','/assets/admin.js','/assets/checkout.js','/assets/checkout.css','/assets/precificador.css','/assets/precificador.js','/assets/precificador-engine.js'].includes(path)||method==='GET'&&/^\/assets\/checkout\/[a-z0-9-]+\.(webp|woff2)$/.test(path)){
+ if(method==='GET'&&['/','/admin','/comprar','/pedido','/precificar','/precificador','/assets/style.css','/assets/admin.css','/assets/admin.js','/assets/checkout.js','/assets/checkout.css','/assets/precificador.css','/assets/precificador.js','/assets/precificador-engine.js'].includes(path)||method==='GET'&&/^\/assets\/checkout\/[a-z0-9-]+\.(webp|woff2|jpg|png)$/.test(path)){
   const home=checkoutBase(env),here=new URL(request.url);
   if(home&&path==='/comprar'&&here.host!==home.host)return Response.redirect(new URL('/comprar'+here.search,home).href,302);
   const asset=['/','/comprar','/pedido'].includes(path)?'/checkout.html':path==='/admin'?'/admin.html':['/precificar','/precificador'].includes(path)?'/precificador.html':path.replace('/assets/','/');
