@@ -59,3 +59,9 @@ Fontes Cloudflare:
 https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/
 https://developers.cloudflare.com/workers/wrangler/configuration/
 https://developers.cloudflare.com/workers/static-assets/binding/
+
+## Endereço do checkout
+
+O domínio `pagar.artisys.dev` está em `routes` (custom domain): o Cloudflare cria o DNS e o certificado no deploy. O token do Workers Builds precisa de permissão de DNS e Workers Routes na zona artisys.dev.
+
+Depois de confirmar que `https://pagar.artisys.dev/comprar` abre, crie no Worker a variável `CHECKOUT_URL=https://pagar.artisys.dev`. Com ela, links antigos de `/comprar` no endereço workers.dev passam a redirecionar. Pedidos (`/pedido`), painel e webhook continuam no endereço antigo. Para voltar atrás, apague a variável.
