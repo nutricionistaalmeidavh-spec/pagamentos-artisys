@@ -283,4 +283,11 @@ async function showOrder(orderId,code,pixKey=''){
   });
  }catch(e){if(e.message==='order_not_found'){forget(orderId);recoveryForm(orderId);}else{if(el('content').querySelector('.loading'))el('content').innerHTML='<section class="order"><h1>Não conseguimos abrir o pedido agora</h1><p>Confira a internet e atualize a página.</p></section>';notify(e);}}
 }
-if(id)showOrder(id,saved(id));else catalog();
+// Link do e-mail de lembrete: guarda o acesso e tira o código da barra de endereço.
+function codeFromLink(){
+ const code=location.hash.match(/^#acesso=([a-f0-9]{64})$/)?.[1];
+ if(!code||!id)return '';
+ history.replaceState(null,'',location.pathname+location.search);
+ store(id,code);return code;
+}
+if(id)showOrder(id,codeFromLink()||saved(id));else catalog();

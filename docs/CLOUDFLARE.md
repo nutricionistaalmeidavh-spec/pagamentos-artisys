@@ -65,3 +65,12 @@ https://developers.cloudflare.com/workers/static-assets/binding/
 O domínio `pagar.artisys.dev` está em `routes` (custom domain): o Cloudflare cria o DNS e o certificado no deploy. O token do Workers Builds precisa de permissão de DNS e Workers Routes na zona artisys.dev.
 
 A variável `CHECKOUT_URL`, em `vars` no wrangler.jsonc, faz os links antigos de `/comprar` no endereço workers.dev redirecionarem para o domínio. Pedidos (`/pedido`), painel e webhook continuam também no endereço antigo. Para voltar atrás, retire a variável do arquivo. As demais variáveis do painel são mantidas por `keep_vars`.
+
+## Lembrete de compra parada
+
+A rotina agendada envia um único e-mail, de `contato@artisys.dev`, para quem foi ao Mercado Pago e não pagou depois de 2 horas (`src/purchase-reminders.mjs`).
+
+- Vale para Obra na Mão, PDV ArtiSys e Financeiro, das 8h às 21h, com até 100 envios por dia.
+- Antes de enviar, confere o pagamento no Mercado Pago. Não envia para quem pagou, refez o pedido ou já recebeu lembrete nos últimos 7 dias.
+- `REMINDER_SINCE` (em `vars`) é a data a partir da qual os pedidos contam. Para desligar, retire a variável do arquivo.
+- Envios ficam em `purchase_reminders` e na auditoria (`purchase_reminder_sent`).

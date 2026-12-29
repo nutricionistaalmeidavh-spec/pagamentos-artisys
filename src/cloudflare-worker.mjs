@@ -1,6 +1,7 @@
 import {pdvBillingStatus,pdvBillingStatusPath} from './pdv-billing-status.mjs';
 import {createCheckout,checkoutUrlForId,verifyCheckoutPayment,verifyPaymentEvent,AsaasValidationRejection} from './asaas.mjs';
 import {mercadoPagoReady,createPaymentLink,verifyLinkPayment,paymentReversed} from './mercadopago.mjs';
+import {REMINDER_SCHEMA,sendReminders} from './purchase-reminders.mjs';
 import {licenseFor,licenseMode,announceSale,releaseSiteLicense,warnOwner} from './site-licenses.mjs';
 import {forwardPdvPlatformAdmin} from './pdv-platform-admin.mjs';
 import {isHubProduct,needsBuyerBinding,bindingForOffer,checkoutBinding} from './hub-buyer-binding.mjs';
@@ -27,7 +28,8 @@ const schema=[
   "CREATE INDEX IF NOT EXISTS idx_events_pending ON provider_events(status,next_attempt_at)",
   "CREATE INDEX IF NOT EXISTS idx_jobs_pending ON fulfillments(status,next_attempt_at)",
   "CREATE INDEX IF NOT EXISTS idx_orders_pending ON orders(status,created_at)",
-  "CREATE TABLE IF NOT EXISTS release_approvals(artifact_name TEXT PRIMARY KEY,approved_at TEXT NOT NULL,review_note TEXT NOT NULL)"
+  "CREATE TABLE IF NOT EXISTS release_approvals(artifact_name TEXT PRIMARY KEY,approved_at TEXT NOT NULL,review_note TEXT NOT NULL)",
+  ...REMINDER_SCHEMA
 ];
 // Fora de venda por decisão do dono: não aparece no catálogo público nem aceita pedido novo, mesmo por link antigo.
 const RETIRED_OFFERS=new Set(['pdv-nexus','pdv-total-saas-mensal','pdv-total-saas-anual']);
@@ -368,6 +370,16 @@ async function reconcilePending(env){
   try{await reconcileOrder(env,row,'scheduled_reconciliation');}
   catch(e){console.error('payment reconciliation failed',{orderId:row.id,error:String(e.message).slice(0,100)});}
  }
+}
+// Falha no lembrete não pode atrasar a entrega de quem já pagou.
+async function remindPending(env){
+ const d=env.PAGAMENTO_ARTISYS_DB;
+ try{await sendReminders(env,d,{
+  settle:order=>reconcileOrder(env,order,'before_reminder'),
+  audit:(kind,id,details)=>audit(d,kind,id,details),
+  // O código vai só no e-mail do comprador e depois do #, que o navegador não envia ao servidor.
+  access:async id=>{const secret=accessSecret();await exec(d,'INSERT INTO order_recoveries(id,order_id,access_hash,created_at) VALUES(?,?,?,?)',uuid(),id,await digest(secret),now());return secret;}
+ });}catch(e){console.error('purchase reminders failed',String(e.message).slice(0,120));}
 }
 function cors(req,env){
  const origin=req.headers.get('origin');
@@ -712,7 +724,7 @@ export default {
   catch(e){console.error('payment_api_error',String(e.message).slice(0,130));return json({error:e.status?e.message:'internal_error'},e.status||500,cors(request,env));}
  },
  async scheduled(event,env,ctx){
-  ctx.waitUntil((async()=>{await initialize(env);await reconcilePending(env);await reconcileRefunds(env);await queueWorker(env);})().catch(e=>console.error('scheduled_error',String(e.message).slice(0,120))));
+  ctx.waitUntil((async()=>{await initialize(env);await reconcilePending(env);await reconcileRefunds(env);await remindPending(env);await queueWorker(env);})().catch(e=>console.error('scheduled_error',String(e.message).slice(0,120))));
   ctx.waitUntil((async()=>{await initialize(env);await initialCatalogImport(env);await prepareSystemDrafts(env.PAGAMENTO_ARTISYS_DB);const publication=await publishVerifiedSystems(env);if(publication.published)console.info('four_system_offers_published',publication.ids.join(','));else if(!['already_published','payments_not_enabled'].includes(publication.reason))console.info('four_system_offers_waiting',publication.reason);})().catch(e=>console.error('catalog_seed_error',String(e.message).slice(0,120))));
  }
 };
