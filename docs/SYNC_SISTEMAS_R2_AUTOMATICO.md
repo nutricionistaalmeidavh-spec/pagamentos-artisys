@@ -23,10 +23,10 @@ Não são necessários `ARTISYS_R2_CONFIG_JSON`, `ARTISYS_SOURCE_GITHUB_TOKEN`, 
 
 | Sistema | Origem |
 |---|---|
-| Obra na Mão | GitHub Release Windows v2.1.30 |
-| PDV ArtiSys | Release Windows v2.0.7; Actions macOS Intel/Apple Silicon v2.0.1 |
+| Obra na Mão | GitHub Release Windows v2.1.38 |
+| PDV ArtiSys | Release Windows v2.0.23; Actions macOS Intel/Apple Silicon v2.0.1 |
 | PDV Nexus (normal) | Release v2.0.1 Windows 10/11, 8 (32-bit) e 7 |
-| Sistema Financeiro | Actions Windows v0.1.0 da main |
+| Sistema Financeiro | GitHub Release Windows v0.1.11 |
 
 Todos os hashes e URLs são versionados em `src/system-releases.mjs`.
 

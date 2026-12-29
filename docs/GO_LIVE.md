@@ -56,3 +56,22 @@
 - A criação de cobranças é irreversivelmente financeira: não executar testes de produção com dinheiro sem autorização explícita do titular da operação.
 
 Referências: https://docs.asaas.com/reference/retrieve-walletid e https://docs.asaas.com/reference/list-webhooks.
+
+## Confirmação sem webhook
+
+- A rotina agendada (a cada 5 minutos) consulta no Asaas os pedidos pendentes e confirma os pagos. A página do pedido faz a mesma consulta ao ser aberta, com intervalo mínimo de 20 segundos.
+- Vale para compras avulsas. Renovação de assinatura e estorno **ainda dependem do webhook**.
+- Pedido sem pagamento é encerrado três dias depois, somente com resposta válida do Asaas.
+- A chave `ASAAS_API_KEY` precisa estar ativa: sem ela não há checkout nem confirmação.
+
+## Mercado Pago (meio padrão das compras novas)
+
+- A chave não fica nesta central. O service binding `MERCADO_PAGO` chama a porta interna do Worker `fluxopen-security` (Blindora), que cria o link e consulta pagamentos só para referências `artisys:`.
+- Cada link vale 2 dias e paga uma vez. Ofertas mensais e anuais viram **período pago**: não há cobrança automática depois.
+- Não há webhook. A página do pedido e a rotina de 5 minutos perguntam se foi pago, conferindo pedido, moeda e valor. Estorno é conferido uma vez por dia, por 120 dias.
+- Depois do pagamento, o service binding `VENDAS_SITE` (Worker `artisys-mercadolivre`) libera a licença por e-mail e avisa o dono:
+  - PDV ArtiSys e Obra na Mão: licença automática (sem vencimento e 1 ano).
+  - Financeiro: o dono recebe um aviso para gerar e enviar o código, que depende da chave privada no computador dele.
+- PDV Nexus e PDV Total estão fora de venda (`RETIRED_OFFERS`): não aparecem no catálogo nem aceitam pedido novo.
+- O Asaas continua no código só para conciliar pedidos antigos. Se o binding `MERCADO_PAGO` sair, o checkout volta a oferecer o Asaas.
+- Ordem de publicação: Blindora, Agente Mercado Livre e Central de Licenças antes desta central; sem os dois entrypoints publicados, o deploy daqui falha.

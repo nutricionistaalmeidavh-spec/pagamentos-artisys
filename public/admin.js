@@ -411,12 +411,12 @@ function renderOffers(){
 }
 function renderMore(){
  const h=health||{};
- el('integrations-content').innerHTML='<div class="notice"><span>'+icon('shield')+'</span><div><strong>Asaas: '+(h.gatewayConfigured?'Chave cadastrada':'Chave ausente')+'</strong><p>'+ (h.gatewayConfigured?'A presença da chave não confirma autenticação. Ainda é necessário testar a integração financeira.':'Cadastre ASAAS_API_KEY como segredo no Worker.')+'</p></div></div>'+
+ el('integrations-content').innerHTML='<div class="notice"><span>'+icon('shield')+'</span><div><strong>Mercado Pago: '+(h.mercadoPagoConfigured?'Ligado ao checkout':'Desligado')+'</strong><p>'+(h.mercadoPagoConfigured?'É o meio de pagamento das compras novas. O Asaas atende só pedidos antigos.':'Falta o service binding MERCADO_PAGO.')+'</p></div></div><div class="notice"><span>'+icon('shield')+'</span><div><strong>Asaas: '+(h.gatewayConfigured?'Chave cadastrada':'Chave ausente')+'</strong><p>'+ (h.gatewayConfigured?'A presença da chave não confirma autenticação. Ainda é necessário testar a integração financeira.':'Cadastre ASAAS_API_KEY como segredo no Worker.')+'</p></div></div>'+
  '<div class="surface ops-card"><div class="card-top"><strong>Condições para venda</strong>'+label(paymentsOnline()?['Checkout habilitado','ok']:['Checkout desativado','warn'])+'</div><div class="data-list"><div><dt>Worker e D1</dt><dd>Conectados</dd></div><div><dt>Credencial do Asaas</dt><dd>'+esc(h.gatewayConfigured?'Cadastrada':'Não configurada')+'</dd></div><div><dt>Autenticação no Asaas</dt><dd>Não verificada pelo painel</dd></div><div><dt>Recebimento do webhook</dt><dd>Verifique os eventos abaixo</dd></div></div><p class="muted">Para alterar secrets ou liberar pagamentos, use as configurações do Cloudflare. O painel não exibe credenciais privadas.</p></div>'+
  '<div class="surface ops-card"><div class="card-top"><strong>Diagnóstico da integração Asaas</strong><button type="button" id="diagnose-asaas" class="secondary">Verificar agora</button></div><p class="muted">Consulta apenas dados de leitura no Asaas. Nenhuma cobrança será criada e nenhuma chave aparecerá nesta página.</p><div id="asaas-diagnostic" aria-live="polite">'+empty('Ainda não verificado','Toque em Verificar agora para autenticar a API e conferir o webhook ativo.')+'</div></div>'+
  '<div class="surface ops-card"><strong>Conectores de produtos</strong>'+ (integrations.length?integrations.map(x=>'<div class="card-bottom"><span class="small">'+esc(x.productId)+'</span>'+label(x.configured?['Configurado','ok']:['Incompleto','warn'])+'</div>').join(''):'<p class="muted">Nenhum conector cadastrado. Entrega manual continua disponível.</p>')+'</div>';
  el('events-content').innerHTML=events.length?events.map(x=>'<div class="surface ops-card"><div class="card-top"><strong>'+esc(x.event_type)+'</strong>'+label(x.status==='processed'?['Processado','ok']:x.status==='failed'?['Falhou','error']:['Pendente','warn'])+'</div><div class="small">'+esc(x.id)+'</div>'+ (x.last_error?'<p class="muted">Motivo técnico: '+esc(x.last_error)+'</p>':'')+'<div class="card-bottom"><span class="small">'+esc(date(x.received_at))+'</span>'+(x.status==='failed'?'<button class="secondary" type="button" data-replay="events" data-id="'+esc(x.id)+'">Reprocessar</button>':'')+'</div></div>').join(''):empty('Nenhum evento registrado','Quando o Asaas enviar um evento autenticado, ele aparecerá aqui. Não faça compras reais apenas para preencher esta lista.');
- el('fulfillments-content').innerHTML=fulfillments.length?fulfillments.map(x=>'<div class="surface ops-card"><div class="card-top"><strong>Pedido '+esc(x.order_id.slice(0,8))+'</strong>'+label(x.status==='delivered'?['Concluída','ok']:x.status==='failed'?['Falhou','error']:['Pendente','warn'])+'</div><div class="small">Ação: '+esc(x.action)+'</div>'+(x.last_error?'<p class="muted">'+esc(x.last_error)+'</p>':'')+'<div class="card-bottom"><span class="small">'+esc(date(x.updated_at))+'</span>'+(x.status==='failed'?'<button class="secondary" type="button" data-replay="fulfillments" data-id="'+esc(x.id)+'">Reprocessar</button>':'')+'</div></div>').join(''):empty('Fila de entregas vazia','Os pedidos pagos que precisam de entrega aparecerão aqui.');
+ el('fulfillments-content').innerHTML=fulfillments.length?fulfillments.map(x=>'<div class="surface ops-card"><div class="card-top"><strong>Pedido '+esc(x.order_id.slice(0,8))+'</strong>'+label(x.status==='delivered'?['Concluída','ok']:x.status==='failed'?['Falhou','error']:x.status==='awaiting_manual'?['Precisa de você','warn']:['Pendente','warn'])+'</div><div class="small">Ação: '+esc(x.action)+'</div>'+(x.last_error?'<p class="muted">'+esc(x.last_error)+'</p>':'')+'<div class="card-bottom"><span class="small">'+esc(date(x.updated_at))+'</span>'+(x.status==='failed'?'<button class="secondary" type="button" data-replay="fulfillments" data-id="'+esc(x.id)+'">Reprocessar</button>':'')+'</div></div>').join(''):empty('Fila de entregas vazia','Os pedidos pagos que precisam de entrega aparecerão aqui.');
 }
 
 const diagnosticCodes={
@@ -468,7 +468,7 @@ function orderActions(o){
  const out=[];
  if(o.paymentProvider==='manual_pix'&&o.status==='pending')out.push('<button class="primary full" data-op="confirm-manual" data-id="'+esc(o.id)+'" type="button">Confirmar recebimento do Pix manual</button>');
  if(o.fulfillmentStatus==='awaiting_manual'&&o.status==='paid')out.push('<button class="primary full" data-op="deliver-manual" data-id="'+esc(o.id)+'" type="button">Confirmar entrega manual</button>');
- if(o.paymentProvider==='asaas'&&o.checkoutState==='verifying')out.push('<button class="secondary full" data-op="reconcile" data-id="'+esc(o.id)+'" type="button">Consultar pagamento no Asaas</button>');
+ if((o.paymentProvider==='asaas'&&o.checkoutState==='verifying')||(o.paymentProvider==='mercadopago'&&o.status==='pending'&&o.checkoutUrl))out.push('<button class="secondary full" data-op="reconcile" data-id="'+esc(o.id)+'" type="button">Consultar pagamento</button>');
  if(o.status==='paid')out.push('<button class="secondary full" data-rotate-access="'+esc(o.id)+'" type="button">Reemitir código de acesso ao comprador</button>');
  return out.join('<div class="section-divider"></div>');
 }
@@ -558,7 +558,7 @@ function openOffer(id){
 }
 function publicationBlock(o){
  if(!paymentsOnline())return 'A publicação requer que PAYMENTS_ENABLED esteja ativo após a validação financeira.';
- if(!(offerReadiness?.asaasConfigured||offerReadiness?.manualPixConfigured))return 'Configure o Asaas ou o Pix manual antes de publicar.';
+ if(!(offerReadiness?.mercadoPagoConfigured||offerReadiness?.asaasConfigured||offerReadiness?.manualPixConfigured))return 'Configure o Asaas ou o Pix manual antes de publicar.';
  if(o.delivery_mode==='webhook'&&!integrations.some(i=>i.productId===o.product_id&&i.configured))return 'O conector deste produto ainda não está configurado.';
  if(o.delivery_mode==='download'){
   const status=offerReadiness?.offers?.find(x=>x.id===o.id);
@@ -675,7 +675,7 @@ document.addEventListener('click',e=>{
  if(button.dataset.op){
   const order=orders.find(x=>x.id===button.dataset.id);if(!order)return;
   const op=button.dataset.op;
-  const title=op==='confirm-manual'?'Confirmar Pix recebido?':op==='deliver-manual'?'Confirmar entrega realizada?':'Consultar pagamento no Asaas?';
+  const title=op==='confirm-manual'?'Confirmar Pix recebido?':op==='deliver-manual'?'Confirmar entrega realizada?':'Consultar pagamento no provedor?';
   const text=op==='confirm-manual'?'Só confirme após localizar o crédito na conta bancária. Um comprovante enviado pelo cliente não é confirmação.':op==='deliver-manual'?'Confirme somente se o produto ou a licença foi efetivamente entregue.':'A consulta não cria cobrança. O pedido somente será pago se o provedor confirmar.';
   confirmAction(title,'Pedido '+order.id.slice(0,8)+'. '+text,{id:order.id,type:op,after:'pedidos'});return;
  }

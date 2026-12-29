@@ -31,10 +31,10 @@ test('inventário tem somente oito binários e quatro ofertas',()=>{
  assert.ok(SYSTEM_RELEASES.every(x=>!x.key.includes('..')));
  const obra=SYSTEM_RELEASES.find(x=>x.id==='obra-windows');
  assert.equal(obra.outdated,false);
- assert.equal(obra.version,'2.1.30');
- assert.equal(obra.fileName,'Obra-na-Mao-Desktop-Setup-2.1.30.exe');
- assert.equal(obra.size,126076260);
- assert.equal(obra.sha256,'663064d147b9f2f64db94513b9bdea11acc214fd323b877e5b1ae0d4e8cd04ac');
+ assert.equal(obra.version,'2.1.38');
+ assert.equal(obra.fileName,'Obra-na-Mao-Desktop-Setup-2.1.38.exe');
+ assert.equal(obra.size,160735143);
+ assert.equal(obra.sha256,'37fed1db47c313faf174bc0d0bf63707ab931ea0f34b7b5933f80fb850fc1624');
  assert.equal(obra.source,'github-release');
 });
 test('status preserva links Drive apenas no endpoint autenticado e não aprova ausentes',async()=>{
@@ -46,19 +46,19 @@ test('status preserva links Drive apenas no endpoint autenticado e não aprova a
  assert.ok(j.items.every(x=>x.stored===false));
  assert.equal(j.items.find(x=>x.id==='obra-windows').outdated,false);
  assert.equal(j.items.find(x=>x.id==='obra-windows').source,'github-release');
- assert.equal(j.items.find(x=>x.id==='obra-windows').expectedSize,126076260);
- assert.match(j.items.find(x=>x.id==='obra-windows').sourceUrl,/releases\/download\/desktop-commercial-v2\.1\.30\//);
+ assert.equal(j.items.find(x=>x.id==='obra-windows').expectedSize,160735143);
+ assert.match(j.items.find(x=>x.id==='obra-windows').sourceUrl,/releases\/download\/desktop-commercial-v2\.1\.38\//);
  assert.ok(j.items.every(x=>x.sourceUrl.startsWith('https://github.com/nutricionistaalmeidavh-spec/')));
 });
-test('Obra 2.1.30 aceita somente tamanho exato do binário extraído, nunca ZIP ou v1.0.19',async()=>{
+test('Obra 2.1.38 aceita somente tamanho exato do binário extraído, nunca ZIP ou v1.0.19',async()=>{
  const b=mockBucket(),env={PAGAMENTO_ARTISYS_ARQUIVOS:b};
  for(const invalidSize of [125560559,125917109,125774266]){
   await assert.rejects(()=>systemReleaseAdmin(req('/obra-windows/start','POST',{expectedSize:invalidSize}),env),e=>e.message==='file_size_mismatch'&&e.status===409);
  }
  assert.equal(b.calls.length,0);
- const r=await systemReleaseAdmin(req('/obra-windows/start','POST',{expectedSize:126076260}),env);
+ const r=await systemReleaseAdmin(req('/obra-windows/start','POST',{expectedSize:160735143}),env);
  assert.equal(r.status,201);
- assert.ok(b.calls.some(c=>c[0]==='start'&&c[1]==='releases/obra-na-mao-obra-windows-Obra-na-Mao-Desktop-Setup-2.1.30.exe'));
+ assert.ok(b.calls.some(c=>c[0]==='start'&&c[1]==='releases/obra-na-mao-obra-windows-Obra-na-Mao-Desktop-Setup-2.1.38.exe'));
 });
 test('não inicia upload com arquivo incompatível nem sobrescreve arquivo existente',async()=>{
  const b=mockBucket(),env={PAGAMENTO_ARTISYS_ARQUIVOS:b};
@@ -124,7 +124,7 @@ test('versões do PDV vêm do GitHub correto, sem Classic nem Drive',()=>{
   assert.equal(item.sourceRepo,'nutricionistaalmeidavh-spec/PDVNexus');
   assert.ok(item.sourceUrl.includes('/releases/download/pdv-v2.0.1/'));
  }
- assert.equal(byId.get('pdv-artisys-windows').version,'2.0.7');
+ assert.equal(byId.get('pdv-artisys-windows').version,'2.0.23');
  assert.equal(byId.get('pdv-artisys-windows').sourceRepo,'nutricionistaalmeidavh-spec/PDV-ARTISYS');
  for(const id of ['pdv-artisys-mac-intel','pdv-artisys-mac-silicon']){
   assert.equal(byId.get(id).version,'2.0.1');

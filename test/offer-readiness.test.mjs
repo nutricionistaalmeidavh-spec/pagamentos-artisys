@@ -117,22 +117,22 @@ test('fluxo simulado: oferta→Pix manual→confirmação→download→reemissã
  assert.equal((await call(env,'/v1/orders/'+id+'/download','GET',null,fresh)).status,409);
 });
 test('plataforma escolhida fica congelada no pedido, sem modificar oferta',async()=>{
- const env=setup(),context=ctx();const variants=SYSTEMS.get('pdv-nexus');
+ const env=setup(),context=ctx();const variants=SYSTEMS.get('pdv-artisys-restaurantes');
  for(const release of variants)putSystem(env,release);
  await call(env,'/v1/admin/catalog-drafts/import','POST',{},ADMIN);
  await call(env,'/v1/admin/prepare-download-offers','POST',{},ADMIN);
- const o=(await call(env,'/v1/admin/offers','GET',null,ADMIN)).data.offers.find(x=>x.id==='pdv-nexus');
+ const o=(await call(env,'/v1/admin/offers','GET',null,ADMIN)).data.offers.find(x=>x.id==='pdv-artisys-restaurantes');
  assert.equal(o.delivery_mode,'download');
  env.PAYMENTS_ENABLED='true';
  assert.equal((await call(env,'/v1/admin/offers','POST',{id:o.id,productId:o.product_id,name:o.name,
   priceCents:o.price_cents,description:o.description,saleType:'one_time',deliveryMode:'download',artifactName:o.artifact_name,active:true},ADMIN)).status,200);
- const missing=await call(env,'/v1/orders','POST',{offerId:'pdv-nexus',email:'cliente@example.com',idempotencyKey:randomUUID()});
+ const missing=await call(env,'/v1/orders','POST',{offerId:'pdv-artisys-restaurantes',email:'cliente@example.com',idempotencyKey:randomUUID()});
  assert.equal(missing.status,400);assert.equal(missing.data.error,'variant_required');
- const chosen=await call(env,'/v1/orders','POST',{offerId:'pdv-nexus',email:'cliente@example.com',idempotencyKey:randomUUID(),variantId:'pdv-nexus-win7'});
+ const chosen=await call(env,'/v1/orders','POST',{offerId:'pdv-artisys-restaurantes',email:'cliente@example.com',idempotencyKey:randomUUID(),variantId:'pdv-artisys-mac-intel'});
  assert.equal(chosen.status,201);
- assert.equal(chosen.data.order.platform,'Windows 7');
- assert.match(chosen.data.order.downloadName,/Windows-7-Setup/);
- const refreshed=(await call(env,'/v1/admin/offers','GET',null,ADMIN)).data.offers.find(x=>x.id==='pdv-nexus');
+ assert.equal(chosen.data.order.platform,'macOS Intel');
+ assert.match(chosen.data.order.downloadName,/x64\.dmg/);
+ const refreshed=(await call(env,'/v1/admin/offers','GET',null,ADMIN)).data.offers.find(x=>x.id==='pdv-artisys-restaurantes');
  assert.equal(refreshed.artifact_name,o.artifact_name,'seleção não altera o arquivo canônico da oferta');
 });
 

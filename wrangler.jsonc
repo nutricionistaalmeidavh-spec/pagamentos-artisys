@@ -25,6 +25,10 @@
       "binding": "PAGAMENTO_ARTISYS_ARQUIVOS"
     }
   ],
+  "services": [
+    { "binding": "MERCADO_PAGO", "service": "fluxopen-security", "entrypoint": "pagamentos" },
+    { "binding": "VENDAS_SITE", "service": "artisys-mercadolivre", "entrypoint": "vendasSite" }
+  ],
   "triggers": {
     "crons": [
       "*/5 * * * *"
