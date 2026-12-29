@@ -22,6 +22,8 @@ const schema=[
   "CREATE TABLE IF NOT EXISTS provider_events(id TEXT PRIMARY KEY,event_type TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'received',attempts INTEGER NOT NULL DEFAULT 0,last_error TEXT,next_attempt_at INTEGER NOT NULL DEFAULT 0,locked_at INTEGER NOT NULL DEFAULT 0,received_at TEXT NOT NULL,processed_at TEXT)",
   "CREATE TABLE IF NOT EXISTS fulfillments(id TEXT PRIMARY KEY,order_id TEXT NOT NULL,action TEXT NOT NULL DEFAULT 'activate',status TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,next_attempt_at INTEGER NOT NULL DEFAULT 0,locked_at INTEGER NOT NULL DEFAULT 0,response_json TEXT,last_error TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,UNIQUE(order_id,action))",
   "CREATE TABLE IF NOT EXISTS audit_logs(id TEXT PRIMARY KEY,kind TEXT NOT NULL,subject_id TEXT NOT NULL,details TEXT NOT NULL,created_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS order_recoveries(id TEXT PRIMARY KEY,order_id TEXT NOT NULL,access_hash TEXT,created_at TEXT NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_order_recoveries ON order_recoveries(order_id,created_at)",
   "CREATE INDEX IF NOT EXISTS idx_events_pending ON provider_events(status,next_attempt_at)",
   "CREATE INDEX IF NOT EXISTS idx_jobs_pending ON fulfillments(status,next_attempt_at)",
   "CREATE INDEX IF NOT EXISTS idx_orders_pending ON orders(status,created_at)",
@@ -118,9 +120,33 @@ async function admin(request,env){
 }
 async function authorizedOrder(request,env,id,accessCode=headerToken(request)){
  const found=await one(env.PAGAMENTO_ARTISYS_DB,'SELECT * FROM orders WHERE id=?',id);
- if(!found||!await safeEqual(await digest(accessCode),found.access_hash))throw fail('order_not_found',404);
- return found;
+ if(!found||!accessCode)throw fail('order_not_found',404);
+ const hash=await digest(accessCode);
+ if(await safeEqual(hash,found.access_hash))return found;
+ // Código novo, emitido quando o comprador confirmou o e-mail em outro navegador. O original continua valendo.
+ if(await one(env.PAGAMENTO_ARTISYS_DB,'SELECT id FROM order_recoveries WHERE order_id=? AND access_hash=?',id,hash))return found;
+ throw fail('order_not_found',404);
 }
+const RECOVERY_LIMIT=8;
+const accessSecret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32))).map(v=>v.toString(16).padStart(2,'0')).join('');
+/** Reabre o pedido para quem tem o link dele e confirma o e-mail da compra. */
+async function recoverOrder(d,id,email){
+ const row=await one(d,'SELECT * FROM orders WHERE id=?',id);
+ if(!row)throw fail('order_not_found',404);
+ const since=new Date(Date.now()-3600000).toISOString(),attempt=uuid();
+ // Registra antes de contar: tentativas simultâneas não passam do limite.
+ await exec(d,'INSERT INTO order_recoveries(id,order_id,access_hash,created_at) VALUES(?,?,NULL,?)',attempt,id,now());
+ const used=await one(d,'SELECT COUNT(*) AS total FROM order_recoveries WHERE order_id=? AND created_at>?',id,since);
+ if(Number(used?.total||0)>RECOVERY_LIMIT)throw fail('too_many_attempts',429);
+ if(!await safeEqual(email,row.customer_email))throw fail('order_not_found',404);
+ const secret=accessSecret();
+ await exec(d,'UPDATE order_recoveries SET access_hash=? WHERE id=?',await digest(secret),attempt);
+ return {order:await customerOrder(d,row),orderAccessToken:secret};
+}
+const priceWith=(cents,discount)=>Math.max(1,Math.round(cents*(100-(discount?.percent_off||0))/100));
+const activeCoupon=(d,code)=>one(d,'SELECT * FROM coupons WHERE code=? AND active=1',code);
+// Endereço comercial do checkout. Sem CHECKOUT_URL, tudo continua no endereço do Worker.
+function checkoutBase(env){try{const u=new URL(env.CHECKOUT_URL);return u.protocol==='https:'?u:null;}catch{return null;}}
 async function markPaid(env,order,origin,proof=null){
  if(order.status==='paid')return;
  if(order.status!=='pending')throw fail('invalid_transition',409);
@@ -358,7 +384,9 @@ async function process(request,env,ctx){
   const count=await one(d,"SELECT COUNT(*) AS total FROM offers WHERE id IN ("+CATALOG_DRAFTS.map(()=>'?').join(',')+")",...CATALOG_DRAFTS.map(x=>x.id));
   return send({ok:true,service:'Pagamento ArtiSys',storage:'cloudflare-d1',mercadoPagoConfigured:mercadoPagoReady(env),gatewayConfigured:!!env.ASAAS_API_KEY,asaasPixEnabled:env.ASAAS_PIX_ENABLED!=='false',manualPixConfigured:!!env.MANUAL_PIX_KEY,paymentsEnabled:env.PAYMENTS_ENABLED==='true',catalogDraftsLoaded:Number(count?.total||0)===67,releaseSyncAuth:'github-oidc-v2',devkitSyncAuth:'github-oidc-devkits-v1'});
  }
- if(method==='GET'&&['/','/admin','/comprar','/pedido','/precificar','/precificador','/assets/style.css','/assets/admin.css','/assets/admin.js','/assets/checkout.js','/assets/precificador.css','/assets/precificador.js','/assets/precificador-engine.js'].includes(path)){
+ if(method==='GET'&&['/','/admin','/comprar','/pedido','/precificar','/precificador','/assets/style.css','/assets/admin.css','/assets/admin.js','/assets/checkout.js','/assets/checkout.css','/assets/precificador.css','/assets/precificador.js','/assets/precificador-engine.js'].includes(path)||method==='GET'&&/^\/assets\/checkout\/[a-z0-9-]+\.(webp|woff2)$/.test(path)){
+  const home=checkoutBase(env),here=new URL(request.url);
+  if(home&&path==='/comprar'&&here.host!==home.host)return Response.redirect(new URL('/comprar'+here.search,home).href,302);
   const asset=['/','/comprar','/pedido'].includes(path)?'/checkout.html':path==='/admin'?'/admin.html':['/precificar','/precificador'].includes(path)?'/precificador.html':path.replace('/assets/','/');
   const url=new URL(request.url);url.pathname=asset;url.search='';
   return env.PAGAMENTO_ARTISYS_ASSETS.fetch(new Request(url.toString(),{method:'GET'}));
@@ -380,7 +408,7 @@ async function process(request,env,ctx){
   catch(e){throw fail(e.message,400);}
   const existing=await one(d,'SELECT id FROM orders WHERE customer_email=? AND idem_key=?',email,idem);
   if(existing)throw fail('idempotency_key_already_used',409);
-  const code=String(v.couponCode||'').trim().toUpperCase(),discount=code?await one(d,'SELECT * FROM coupons WHERE code=? AND active=1',code):null;
+  const code=String(v.couponCode||'').trim().toUpperCase(),discount=code?await activeCoupon(d,code):null;
   if(code&&!discount)throw fail('invalid_coupon');
   let chosenArtifact=offer.artifact_name;
   if(offer.delivery_mode==='download'){
@@ -391,8 +419,8 @@ async function process(request,env,ctx){
    if(!checked.verified||resolved.release.outdated)throw fail('artifact_not_verified',409);
    chosenArtifact=resolved.artifactName;
   }else if(v.variantId)throw fail('invalid_variant',400);
-  const price=Math.max(1,Math.round(offer.price_cents*(100-(discount?.percent_off||0))/100));
-  const secret=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(v=>v.toString(16).padStart(2,'0')).join('');
+  const price=priceWith(offer.price_cents,discount);
+  const secret=accessSecret();
   const id=uuid(),t=now();
   try{
    const orderInsert=query(d,"INSERT INTO orders(id,offer_id,product_id,customer_email,customer_name,amount_cents,original_amount_cents,coupon_code,currency,sale_type,delivery_mode,artifact_name,access_hash,idem_key,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -401,6 +429,22 @@ async function process(request,env,ctx){
    else await orderInsert.run();
   }catch(e){if(String(e.message).includes('UNIQUE'))throw fail('idempotency_key_already_used',409);throw e;}
   return send({order:publicOrder(await one(d,'SELECT * FROM orders WHERE id=?',id)),orderAccessToken:secret},201);
+ }
+ if(method==='POST'&&path==='/v1/coupons/check'){
+  if(!allowedOrigin)throw fail('origin_not_allowed',403);
+  const v=isObj(await read(request)),code=String(v.code||'').trim().toUpperCase().slice(0,60);
+  const offer=!validId(v.offerId)||RETIRED_OFFERS.has(v.offerId)?null:await one(d,'SELECT * FROM offers WHERE id=? AND active=1',v.offerId);
+  if(!offer)throw fail('offer_not_available',404);
+  const discount=code?await activeCoupon(d,code):null;
+  if(!discount)throw fail('invalid_coupon');
+  return send({code,percentOff:discount.percent_off,originalCents:offer.price_cents,priceCents:priceWith(offer.price_cents,discount)});
+ }
+ const recover=path.match(/^\/v1\/orders\/([a-f0-9-]{36})\/recover$/);
+ if(recover&&method==='POST'){
+  if(!allowedOrigin)throw fail('origin_not_allowed',403);
+  const email=String(isObj(await read(request)).email||'').trim().toLowerCase();
+  if(!validEmail(email))throw fail('invalid_email');
+  return send(await recoverOrder(d,recover[1],email));
  }
  const ord=path.match(/^\/v1\/orders\/([a-f0-9-]{36})(?:\/(checkout|download))?$/);
  if(ord){
@@ -450,7 +494,8 @@ async function process(request,env,ctx){
     if(!taken.meta?.changes)throw fail('checkout_in_progress',409);
     try{
      const offer=await one(d,'SELECT * FROM offers WHERE id=?',row.offer_id);
-     const link=await createPaymentLink(env,row,offer);
+     const home=checkoutBase(env),base=home&&home.host===new URL(request.url).host?home.origin:env.PUBLIC_BASE_URL;
+     const link=await createPaymentLink(env,row,offer,base);
      const persisted=await exec(d,"UPDATE orders SET checkout_id=?,checkout_url=?,checkout_state='ready',updated_at=? WHERE id=? AND checkout_state='creating' AND status='pending'",link.id,link.link,now(),row.id);
      if(!persisted.meta?.changes)throw Error('checkout_store_not_confirmed');
      return send({order:publicOrder(await one(d,'SELECT * FROM orders WHERE id=?',row.id)),checkoutUrl:link.link});

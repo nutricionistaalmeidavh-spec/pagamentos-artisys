@@ -16,9 +16,9 @@ async function ask(env,path,body){
 }
 const PERIOD={monthly:' · 1 mês',yearly:' · 12 meses'};
 // Cada link paga uma vez. Oferta mensal ou anual vira período pago, sem cobrança automática depois.
-export async function createPaymentLink(env,order,offer){
+export async function createPaymentLink(env,order,offer,base=env.PUBLIC_BASE_URL){
  const data=await ask(env,'/links',{reference:orderReference(order.id),title:offer.name+(PERIOD[order.sale_type]||''),amountCents:order.amount_cents,
-  email:order.customer_email,returnUrl:new URL('/pedido?id='+encodeURIComponent(order.id),env.PUBLIC_BASE_URL).href,installments:12});
+  email:order.customer_email,returnUrl:new URL('/pedido?id='+encodeURIComponent(order.id),base).href,installments:12});
  if(!/^[A-Za-z0-9_-]{3,120}$/.test(String(data.id||''))||!validPaymentUrl(data.url))throw new Error('mercadopago_link_invalid');
  return {id:String(data.id),link:data.url};
 }

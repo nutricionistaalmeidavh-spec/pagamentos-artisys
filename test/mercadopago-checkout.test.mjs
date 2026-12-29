@@ -120,3 +120,41 @@ test('PDV Nexus e PDV Total seguem fora de venda, mesmo com a oferta ativa no ba
   assert.equal(r.status,404);assert.equal(r.body.error,'offer_not_available');
  }
 });
+test('quem volta por outro navegador abre o pedido confirmando o e-mail, e o código antigo continua valendo',async t=>{
+ const s=await scenario(t);s.add(1);
+ const recover=email=>s.call('/v1/orders/'+orderId(1)+'/recover',{method:'POST',body:{email},code:''});
+ assert.equal((await recover('outra@example.com')).status,404);
+ const ok=await recover(' C1@example.com ');assert.equal(ok.status,200);assert.match(ok.body.orderAccessToken,/^[a-f0-9]{64}$/);
+ assert.equal((await s.call('/v1/orders/'+orderId(1),{code:ok.body.orderAccessToken})).status,200);
+ assert.equal((await s.view(1)).status,200);
+ s.add(2);assert.equal((await s.call('/v1/orders/'+orderId(2),{code:ok.body.orderAccessToken})).status,404);
+ assert.equal((await s.call('/v1/orders/'+orderId(1),{code:''})).status,404);
+ for(let i=0;i<6;i++)await recover('outra@example.com');
+ assert.equal((await recover('c1@example.com')).status,429);
+ assert.equal((await s.call('/v1/orders/'+orderId(9)+'/recover',{method:'POST',body:{email:'c1@example.com'}})).status,404);
+});
+test('cupom mostra o mesmo valor que o pedido vai cobrar',async t=>{
+ const s=await scenario(t);s.add(1);
+ s.env.PAGAMENTO_ARTISYS_DB.raw.prepare("INSERT INTO coupons VALUES('VOLTA15',15,1,'x'),('VELHO',50,0,'x')").run();
+ const offerId='oferta-pdv-artisys-restaurantes',check=code=>s.call('/v1/coupons/check',{method:'POST',body:{offerId,code}});
+ const ok=await check('volta15');assert.equal(ok.status,200);assert.equal(ok.body.percentOff,15);
+ const order=await s.call('/v1/orders',{method:'POST',body:{offerId,email:'ana@example.com',couponCode:'volta15',idempotencyKey:'x'.repeat(20)}});
+ assert.equal(order.status,201);assert.equal(order.body.order.amountCents,ok.body.priceCents);
+ for(const code of ['VELHO','NADA',''])assert.equal((await check(code)).body.error,'invalid_coupon');
+});
+test('endereço comercial: link antigo redireciona e a volta do pagamento fica no mesmo endereço do pedido',async t=>{
+ const s=await scenario(t);s.add(1);s.add(2);
+ s.env.PAGAMENTO_ARTISYS_ASSETS={fetch:async r=>new Response(new URL(r.url).pathname)};
+ const get=url=>worker.fetch(new Request(url,{redirect:'manual'}),s.env,{});
+ assert.equal((await get('https://loja.example/comprar?oferta=obra-na-mao')).status,200);
+ s.env.CHECKOUT_URL='https://pagar.artisys.dev';
+ const moved=await get('https://loja.example/comprar?oferta=obra-na-mao');
+ assert.equal(moved.status,302);assert.equal(moved.headers.get('location'),'https://pagar.artisys.dev/comprar?oferta=obra-na-mao');
+ assert.equal((await get('https://pagar.artisys.dev/comprar')).status,200);
+ assert.equal((await get('https://loja.example/pedido?id=x')).status,200);
+ assert.equal(await (await get('https://pagar.artisys.dev/assets/checkout/obra-na-mao.webp')).text(),'/checkout/obra-na-mao.webp');
+ assert.equal((await get('https://pagar.artisys.dev/assets/checkout/../admin.html')).status,404);
+ await s.checkout(1);assert.equal(s.links[0].returnUrl,'https://loja.example/pedido?id='+orderId(1));
+ await worker.fetch(new Request('https://pagar.artisys.dev/v1/orders/'+orderId(2)+'/checkout',{method:'POST',headers:{authorization:'Bearer '+CODE,origin:'https://pagar.artisys.dev'},body:'{"provider":"mercadopago"}'}),s.env,{});
+ assert.equal(s.links[1].returnUrl,'https://pagar.artisys.dev/pedido?id='+orderId(2));
+});

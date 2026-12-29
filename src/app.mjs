@@ -230,6 +230,8 @@ export function createApp(options={}) {
       if(method==='GET' && path==='/assets/precificador-engine.js')return serve(res,'precificador-engine.js','application/javascript; charset=utf-8');
       if(method==='GET' && path==='/assets/style.css')return serve(res,'style.css','text/css; charset=utf-8');
       if(method==='GET' && path==='/assets/admin.js')return serve(res,'admin.js','application/javascript; charset=utf-8');
+      if(method==='GET' && path==='/assets/checkout.css')return serve(res,'checkout.css','text/css; charset=utf-8');
+      if(method==='GET' && /^\/assets\/checkout\/[a-z0-9-]+\.(webp|woff2)$/.test(path))return serve(res,path.slice('/assets/'.length),path.endsWith('.webp')?'image/webp':'font/woff2');
       if(method==='GET' && path==='/assets/checkout.js')return serve(res,'checkout.js','application/javascript; charset=utf-8');
       if(method==='GET' && path==='/v1/catalog'){
         return json(res,200,{offers:all("SELECT id,product_id,name,description,price_cents,currency,sale_type,delivery_mode FROM offers WHERE active=1 ORDER BY name").map(x=>({id:x.id,productId:x.product_id,name:x.name,description:x.description,priceCents:x.price_cents,currency:x.currency,saleType:x.sale_type,deliveryMode:x.delivery_mode}))});
